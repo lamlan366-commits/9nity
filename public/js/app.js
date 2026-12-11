@@ -9,6 +9,7 @@
 
   function applySite(s) {
     site = C.applyTheme(s);
+    C.voiceState.def = site.voiceDefault || 'uk-f'; C.voiceState.cache = null;
     document.getElementById('mascot').textContent = site.mascot || '🦄';
     document.getElementById('siteName').textContent = C.pick(site.siteName);
     document.getElementById('tagline').textContent = C.pick(site.tagline);
@@ -123,6 +124,7 @@
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('.langsw button').forEach((b) => b.addEventListener('click', () => C.setLang(b.dataset.l)));
+  { const sw = document.querySelector('.langsw'); if (sw && window.speechSynthesis) sw.append(h('button', { type: 'button', title: 'Chọn giọng đọc / Voice', 'aria-label': 'Voice', onclick: () => C.openVoicePicker() }, '🔊')); }
   C.onLang(() => {
     applySite(site);
     if (!player) { const r = location.hash.replace(/^#\/?/, '').split('/')[0]; if (r !== 'a') route(); }

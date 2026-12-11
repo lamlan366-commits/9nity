@@ -669,7 +669,9 @@
         h('div', { class: 'two' }, colorIn('Màu chính (nút, tiêu đề)', 'c1'), colorIn('Màu phụ', 'c2')), h('div', { class: 'two' }, colorIn('Màu nhấn (vàng)', 'c3'), h('div', {}, F('Bo góc thẻ', round))),
         h('div', { class: 'two' }, colorIn('Nền – màu 1', 'bg1'), colorIn('Nền – màu 2', 'bg2')),
         h('div', { class: 'two' }, F('Linh vật (emoji)', textIn(s, 'mascot')), F('Hoạ tiết nền (vài emoji)', (() => { const el = textIn(s, 'decor'); el.addEventListener('input', live); return el; })())),
-        h('div', { class: 'two' }, F('Phông chữ', fontSel), F('Ngôn ngữ mặc định cho học sinh mới', langSel))),
+        h('div', { class: 'two' }, F('Phông chữ', fontSel), F('Ngôn ngữ mặc định cho học sinh mới', langSel)),
+        (() => { const vs = h('select', {}, ...C.VOICE_PRESETS.map(([id, vi]) => h('option', { value: id, text: vi }))); vs.value = s.voiceDefault || 'uk-f'; vs.addEventListener('change', () => { s.voiceDefault = vs.value; C.voiceState.def = vs.value; C.voiceState.cache = null; markDirty(); });
+          return F('Giọng đọc mặc định', h('div', {}, vs, h('button', { type: 'button', class: 'btn sm', style: { marginLeft: '8px' }, onclick: () => C.speakSample() }, '▶ Nghe thử')), 'Học sinh có nút 🔊 ở góc trên để tự chọn giọng khác (nam/nữ, Anh/Mỹ, tốc độ). Danh sách giọng phụ thuộc thiết bị.'); })()),
       h('div', { class: 'card', style: { marginTop: '12px' } }, h('h3', { text: '🏫 Tên & lời chào' }), pair('Tên lớp / trang web', 'siteName'), pair('Khẩu hiệu', 'tagline'), pair('Thông báo nổi bật (để trống nếu không cần)', 'announce')),
       h('div', { class: 'card', style: { marginTop: '12px' } }, h('h3', { text: '🏷️ Các lớp / trình độ' }), levels),
       h('details', { class: 'card', style: { marginTop: '12px' } }, h('summary', { style: { fontWeight: 800, cursor: 'pointer' }, text: 'CSS nâng cao' }), css),

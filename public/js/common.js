@@ -157,7 +157,54 @@
     forest: { name: 'Rừng xanh 🌳', c1: '#2b8a3e', c2: '#f08c00', c3: '#74c0fc', bg1: '#f0fff0', bg2: '#fffbe6', mascot: '🦉', decor: '🍀🌿🦋📗' },
     galaxy: { name: 'Thiên hà 🚀', c1: '#7048e8', c2: '#e64980', c3: '#ffd43b', bg1: '#f3f0ff', bg2: '#fff0f6', mascot: '🚀', decor: '🌟🪐🌙✨' },
   };
+  /* ---- Giọng đọc (TTS): học sinh tự chọn, nếu chưa chọn thì dùng mặc định do giáo viên đặt ---- */
+  const VOICE_PRESETS = [
+    ['uk-f', 'Anh–Anh · nữ', 'British · female'], ['us-f', 'Anh–Mỹ · nữ', 'American · female'],
+    ['uk-m', 'Anh–Anh · nam', 'British · male'], ['us-m', 'Anh–Mỹ · nam', 'American · male'], ['auto', 'Tự động', 'Automatic'],
+  ];
+  const MALE_RE = /\b(male|daniel|arthur|oliver|ryan|thomas|george|rishi|gordon|ethan|alfie|noah|guy|andrew|brian|christopher|eric|roger|steffan|davis|james|mark|david|alex|fred|aaron|evan)\b/i;
+  const isFemaleName = (n) => /female|nữ/i.test(n) || !MALE_RE.test(n);
+  const voiceState = { def: 'uk-f', cache: null, cacheKey: '' };
+  function englishVoices() { try { return (global.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^en/i.test(v.lang)); } catch (e) { return []; } }
+  const quality = (n) => (/Natural|Neural|Premium|Enhanced|Online/i.test(n) ? 0 : /Google/i.test(n) ? 1 : 2);
+  function pickVoice() {
+    const vs = englishVoices(); if (!vs.length) return null;
+    const chosen = LS.get('voice_name', ''); if (chosen) { const v = vs.find((x) => x.name === chosen); if (v) return v; }
+    const pref = String(LS.get('voice_pref', '') || voiceState.def || 'uk-f');
+    const key = pref + '|' + vs.length; if (voiceState.cache && voiceState.cacheKey === key) return voiceState.cache;
+    const [acc, g] = pref === 'auto' ? ['us', 'f'] : pref.split('-');
+    const lang = acc === 'uk' ? /^en[-_]GB/i : /^en[-_]US/i;
+    const rank = (arr) => arr.slice().sort((a, b) => quality(a.name) - quality(b.name))[0] || null;
+    const sex = (v) => (g === 'm' ? !isFemaleName(v.name) : isFemaleName(v.name));
+    const v = rank(vs.filter((x) => lang.test(x.lang) && sex(x))) || rank(vs.filter((x) => lang.test(x.lang))) || rank(vs.filter((x) => /^en[-_](GB|US)/i.test(x.lang) && sex(x))) || vs[0];
+    voiceState.cache = v; voiceState.cacheKey = key; return v;
+  }
+  const voiceRate = () => Number(LS.get('voice_rate', 0.85)) || 0.85;
+  function speakSample(text) { try { const u = new SpeechSynthesisUtterance(text || 'Hello! This is how I sound.'); const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-GB'; u.rate = voiceRate(); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {} }
+  function openVoicePicker() {
+    if (!global.speechSynthesis) { toast('Trình duyệt này không hỗ trợ đọc thành tiếng', 3000); return; }
+    const old = document.getElementById('voiceDlg'); if (old) old.remove();
+    const sel = h('select', { class: 'ctl', style: { width: '100%' } });
+    const fill = () => {
+      sel.innerHTML = ''; const vs = englishVoices(); const cur = pickVoice();
+      const groups = [['🇬🇧 Anh–Anh', (v) => /^en[-_]GB/i.test(v.lang)], ['🇺🇸 Anh–Mỹ', (v) => /^en[-_]US/i.test(v.lang)], ['🌏 Giọng khác', (v) => !/^en[-_](GB|US)/i.test(v.lang)]];
+      groups.forEach(([label, fn]) => { const list = vs.filter(fn).sort((a, b) => quality(a.name) - quality(b.name) || a.name.localeCompare(b.name)); if (!list.length) return; const og = h('optgroup', { label }); list.forEach((v) => og.append(h('option', { value: v.name, text: v.name.replace(/^(Microsoft|Google)\s+/, '$1 ') + (isFemaleName(v.name) ? ' · nữ' : ' · nam') + ' (' + v.lang + ')' }))); sel.append(og); });
+      if (!vs.length) sel.append(h('option', { text: 'Máy này chưa có giọng tiếng Anh' })); else if (cur) sel.value = cur.name;
+    };
+    fill(); try { speechSynthesis.onvoiceschanged = fill; } catch (e) {}
+    const rate = h('select', { class: 'ctl' }, h('option', { value: '0.7', text: '🐢 Chậm' }), h('option', { value: '0.85', text: 'Vừa' }), h('option', { value: '1', text: '🐇 Nhanh' })); rate.value = String(voiceRate());
+    sel.addEventListener('change', () => { LS.set('voice_name', sel.value); speakSample(); });
+    rate.addEventListener('change', () => { LS.set('voice_rate', Number(rate.value)); speakSample(); });
+    const quick = h('div', { class: 'row', style: { flexWrap: 'wrap', gap: '6px', margin: '8px 0' } }, ...VOICE_PRESETS.map(([id, vi]) => h('button', { type: 'button', class: 'btn sm', onclick: () => { LS.set('voice_name', ''); LS.set('voice_pref', id); voiceState.cache = null; fill(); speakSample(); } }, vi)));
+    const dlg = h('div', { id: 'voiceDlg', style: { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.35)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }, onclick: (e) => { if (e.target === dlg) dlg.remove(); } },
+      h('div', { class: 'card', style: { maxWidth: '460px', width: '100%' } }, h('h3', { style: { marginTop: 0 }, text: '🔊 Chọn giọng đọc' }),
+        h('div', { class: 'hint', text: 'Chọn nhanh:' }), quick, h('div', { class: 'hint', text: 'Hoặc chọn giọng cụ thể (danh sách phụ thuộc thiết bị của bạn):' }), sel,
+        h('div', { class: 'row', style: { marginTop: '8px', alignItems: 'center' } }, h('span', { text: 'Tốc độ:' }), rate, h('button', { type: 'button', class: 'btn alt', onclick: () => speakSample() }, '▶ Nghe thử')),
+        h('div', { class: 'row', style: { marginTop: '12px', justifyContent: 'flex-end' } }, h('button', { type: 'button', class: 'btn primary', onclick: () => dlg.remove() }, 'Xong'))));
+    document.body.append(dlg);
+  }
   const DEFAULT_SITE = {
+    voiceDefault: 'uk-f',
     siteName: { vi: 'Lớp học vui', en: 'Fun English Class' },
     tagline: { vi: 'Làm bài tập thật vui – tiến bộ mỗi ngày!', en: 'Fun practice – better every day!' },
     announce: { vi: '', en: '' },
@@ -222,6 +269,6 @@
     setTimeout(() => el.remove(), ms || 2400);
   }
 
-  global.Common = { LS, esc, fmt, plain, norm, uid, shuffle, h, sanitize, driveEmbedUrl, t, tOne, applyI18n, setLang, getLang, onLang, pick, pair, PRESETS, DEFAULT_SITE, mergeSite, applyTheme, onColor, api, toast, D };
+  global.Common = { pickVoice, voiceRate, speakSample, openVoicePicker, VOICE_PRESETS, voiceState, LS, esc, fmt, plain, norm, uid, shuffle, h, sanitize, driveEmbedUrl, t, tOne, applyI18n, setLang, getLang, onLang, pick, pair, PRESETS, DEFAULT_SITE, mergeSite, applyTheme, onColor, api, toast, D };
   if (typeof module !== 'undefined') module.exports = global.Common;
 })(typeof window !== 'undefined' ? window : globalThis);

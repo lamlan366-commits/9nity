@@ -35,23 +35,10 @@
   }
   const normRewrite = (s) => norm(s).replace(/\s+([.,!?;:])/g, '$1').replace(/[.!?]+$/, '').trim();
   // Chọn giọng đọc tự nhiên nhất có trong máy (giọng mặc định hay nuốt âm cuối như /t/, /d/)
-  let voiceCache = null;
-  function bestVoice() {
-    try {
-      const vs = speechSynthesis.getVoices() || []; if (!vs.length) return null; if (voiceCache && vs.includes(voiceCache)) return voiceCache;
-      const MALE = /\b(male|daniel|arthur|oliver|ryan|thomas|george|rishi|gordon|ethan|alfie|noah)\b/i;
-      const uk = vs.filter((v) => /^en[-_]GB/i.test(v.lang) && !(/female/i.test(v.name) ? false : MALE.test(v.name)));
-      const us = vs.filter((v) => /^en[-_]US/i.test(v.lang)), pool = uk.length ? uk : (us.length ? us : vs.filter((v) => /^en/i.test(v.lang)));
-      // Ưu tiên giọng NỮ Anh – Anh: Google UK English Female, Microsoft Libby/Sonia/Maisie, macOS Serena/Kate/Stephanie/Martha
-      const pref = [/Google UK English Female/i, /(Libby|Sonia|Maisie|Mia).*(Online|Natural)/i, /Natural|Neural|Premium|Enhanced/i, /Serena|Kate|Stephanie|Martha|Libby|Sonia|Hazel|Susan/i, /female/i, /Google US English/i, /Samantha|Siri|Ava/i];
-      for (const re of pref) { const v = pool.find((x) => re.test(x.name)); if (v) return (voiceCache = v); }
-      return (voiceCache = pool[0] || null);
-    } catch (e) { return null; }
-  }
-  try { if (global.speechSynthesis) speechSynthesis.onvoiceschanged = () => { voiceCache = null; }; } catch (e) {}
+  function bestVoice() { try { return C.pickVoice(); } catch (e) { return null; } }
   let curAudio = null;
   function tts(text) {
-    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = 0.85; const v = bestVoice(); if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+    try { const u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; u.rate = C.voiceRate(); const v = bestVoice(); if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
   }
   // opts.audio: file/ link giọng người thật (ưu tiên); lỗi thì quay về máy đọc
   function speak(text, opts) {
@@ -406,7 +393,7 @@
       const next = () => {
         if (my !== token) return;
         if (i >= sents.length) { playing = false; paint(); return; }
-        const u = new global.SpeechSynthesisUtterance(sents[i++].trim()); u.lang = 'en-GB'; u.rate = 0.9; { const bv = bestVoice(); if (bv) { u.voice = bv; u.lang = bv.lang; } } u.onend = next; u.onerror = () => { if (my === token) { playing = false; msg.textContent = C.t('audioFail'); paint(); } };
+        const u = new global.SpeechSynthesisUtterance(sents[i++].trim()); u.lang = 'en-GB'; u.rate = Math.min(1.1, C.voiceRate() + 0.05); { const bv = bestVoice(); if (bv) { u.voice = bv; u.lang = bv.lang; } } u.onend = next; u.onerror = () => { if (my === token) { playing = false; msg.textContent = C.t('audioFail'); paint(); } };
         speechSynthesis.speak(u);
       };
       try { speechSynthesis.cancel(); } catch (e) {} next();
